@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Puzzle Game</title>
+<style>
+#itemContainer { 
+  position: relative; width: 960px; height: 540px; margin: 0 auto; 
+}
+.item { 
+  position: absolute; 
+  width: 120px;
+  height: 120px;
+  background-size: cover; 
+  background-position: center; 
+  cursor: pointer; 
+  opacity: 0; 
+  transition: opacity 0.5s, transform 0.3s; 
+}
+.item.floating { animation: float 2s ease-in-out infinite; }
+@keyframes float { 0%{transform:translateY(0);} 50%{transform:translateY(-10px);} 100%{transform:translateY(0);} }
+
+.questionBox { 
+  display: none; 
+  position: absolute; 
+  top: 50%; 
+  left: 50%; 
+  transform: translate(-50%, -50%);
+  background: white; 
+  padding: 20px; 
+  border-radius: 20px; 
+  box-shadow: 0 0 20px rgba(0,0,0,0.3); 
+  width: 400px; 
+  text-align: center; 
+}
+.answerBtn { margin: 5px; padding: 10px 18px; border:none; border-radius:8px; cursor:pointer; background:#ffd966; }
+.answerBtn:hover { background:#ffb347; }
+#feedback { margin-top:10px; font-weight:bold; }
+
+/* WIN SCREEN */
+.winScreen{
+  display:none;
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  background:#fff;
+  padding:30px;
+  border-radius:20px;
+  text-align:center;
+  box-shadow:0 0 25px rgba(0,0,0,0.3);
+  z-index:9999;
+}
+.winScreen button{
+  margin-top:15px;
+  padding:12px 20px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  background:#ffd966;
+  font-size:18px;
+}
+.winScreen button:hover{ background:#ffb347; }
+
+.confetti { position:absolute; width:10px; height:10px; border-radius:50%; pointer-events:none; animation:confettiFall 1.5s linear forwards; }
+@keyframes confettiFall { 0%{transform:translateY(0) rotate(0deg); opacity:1;} 100%{transform:translateY(500px) rotate(720deg); opacity:0;} }
+
+.firework {
+  position:absolute;
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  pointer-events:none;
+  animation:explode 1s ease-out forwards;
+}
+@keyframes explode{
+  0%{transform:translate(0,0); opacity:1;}
+  100%{transform:translate(var(--x), var(--y)); opacity:0;}
+}
+</style>
+</head>
+<body>
+
+<div id="itemContainer"></div>
+
+<div class="questionBox" id="questionBox">
+  <p id="questionText"></p>
+  <div>
+    <button class="answerBtn" id="btn1">correct</button>
+    <button class="answerBtn" id="btn2">wrong</button>
+  </div>
+  <p id="feedback"></p>
+</div>
+
+<div class="winScreen" id="winScreen">
+  <h2>🎉 You Win! 🎉</h2>
+  <button id="restartBtn">Start again</button>
+</div>
+
+<script>
+const questions = [
+  { q: "She likeapples.", isCorrect: false },
+  { q: "He likes apples.", isCorrect: true },
+  { q: "I likes apples.", isCorrect: true },
+  { q: "Listen! The birds singing outside.", isCorrect: false },
+  { q: "I am reading a really interesting book at the moment.", isCorrect: true },
+  { q: "He often watch TV in the evening.", isCorrect: false },
+  { q: "We are having lunch now.", isCorrect: true },
+  { q: "She usually do her homework after dinner.", isCorrect: false },
+  { q: "Look! It is raining outside.", isCorrect: true },
+  { q: "They studies English every day.", isCorrect: false }
+];
+
+const catImages = [
+  "https://i.ibb.co/TB70crk4/4.png", 
+  "https://i.ibb.co/ymB77F4H/3.png",
+  "https://i.ibb.co/rKPGrHKD/8.png",
+  "https://i.ibb.co/HpKyHDDr/9.png",
+  "https://i.ibb.co/DH6WRpnK/10.png",
+  "https://i.ibb.co/svTqrtht/11.png",
+  "https://i.ibb.co/vCQBqPfb/12.png",
+  "https://i.ibb.co/270ScwkW/13.png",
+  "https://i.ibb.co/7JbJNfKV/14.png",
+  "https://i.ibb.co/5QgRjjK/15.png"
+];
+
+const container = document.getElementById("itemContainer");
+const questionBox = document.getElementById("questionBox");
+const questionText = document.getElementById("questionText");
+const btn1 = document.getElementById("btn1");
+const btn2 = document.getElementById("btn2");
+const feedback = document.getElementById("feedback");
+const winScreen = document.getElementById("winScreen");
+const restartBtn = document.getElementById("restartBtn");
+
+let clickedCount = 0;
+const positions = [];
+let items = [];
+
+function getRandomPosition(){ 
+  let newPos; let valid = false; 
+  while(!valid){ 
+    const x = Math.random()*840+10; 
+    const y = Math.random()*420+10; 
+    newPos = {x,y}; 
+    valid = positions.every(pos => Math.sqrt((pos.x-newPos.x)**2+(pos.y-newPos.y)**2) > 130); 
+  } 
+  positions.push(newPos); 
+  return newPos; 
+}
+
+function createGame(){
+  container.innerHTML = "";
+  positions.length = 0;
+  clickedCount = 0;
+  winScreen.style.display = "none";
+
+  for(let i=0;i<10;i++){
+    const item = document.createElement("div");
+    item.className = "item";
+
+    const pos = getRandomPosition();
+    item.style.left = pos.x+"px";
+    item.style.top = pos.y+"px";
+    item.style.backgroundImage = `url('${catImages[i]}')`;
+
+    item.addEventListener("mouseenter",()=>{
+      item.style.opacity=1;
+      item.classList.add("floating");
+    });
+
+    item.addEventListener("click",()=>{
+      questionBox.style.display="block";
+      questionText.textContent = questions[i].q;
+      feedback.textContent="";
+
+      btn1.onclick = ()=>{
+        if(questions[i].isCorrect){ correctAnswer(item); } else { wrongAnswer(); }
+      };
+
+      btn2.onclick = ()=>{
+        if(!questions[i].isCorrect){ correctAnswer(item); } else { wrongAnswer(); }
+      };
+    });
+
+    container.appendChild(item);
+    items.push(item);
+  }
+}
+
+function correctAnswer(item){
+  feedback.textContent="Correct!";
+  feedback.style.color="green";
+  questionBox.style.display="none";
+
+  item.style.opacity=0;
+  item.style.transform="scale(0.5)";
+  clickedCount++;
+
+  setTimeout(()=>item.remove(),600);
+
+  if(clickedCount===10){
+    showFireworks();
+    setTimeout(()=>{
+      winScreen.style.display="block";
+    },1200);
+  }
+}
+
+function wrongAnswer(){
+  feedback.textContent="Try again 😿";
+  feedback.style.color="red";
+}
+
+function showFireworks(){
+  for(let i=0;i<80;i++){
+    const f=document.createElement("div");
+    f.className="firework";
+    f.style.left="50%";
+    f.style.top="50%";
+
+    const angle=Math.random()*2*Math.PI;
+    const dist=Math.random()*250;
+
+    f.style.setProperty("--x", Math.cos(angle)*dist+"px");
+    f.style.setProperty("--y", Math.sin(angle)*dist+"px");
+
+    f.style.background=`hsl(${Math.random()*360},80%,60%)`;
+
+    document.body.appendChild(f);
+    setTimeout(()=>f.remove(),1000);
+  }
+}
+
+restartBtn.onclick=()=>{
+  createGame();
+};
+
+createGame();
+</script>
+
+</body>
+</html>
